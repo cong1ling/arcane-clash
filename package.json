@@ -1,0 +1,9 @@
+{
+  "name": "arcane-clash",
+  "version": "1.0.0",
+  "description": "A lightweight multiplayer card game powered by Node.js and Server-Sent Events.",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  }
+}

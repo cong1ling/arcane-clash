@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <meta name="description" content="Arcane Clash - 暗黑哥特风双人卡牌对战游戏，围绕中毒、再生、反刺、充能、流血与狂热规划致命连招" />
+    <meta name="theme-color" content="#0a0a0f" />
+    <meta name="keywords" content="卡牌游戏,暗黑哥特,实时对战,Arcane Clash,TCG" />
+    <title>Arcane Clash - 暗黑哥特卡牌对战</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=MedievalSharp&family=Poiret+One&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="gothic-body">
+    <canvas id="particleCanvas" class="particle-canvas" aria-hidden="true"></canvas>
+
+    <div id="toastContainer" class="toast-container"></div>
+    <div id="battleFxLayer" class="battle-fx-layer" aria-hidden="true"></div>
+
+    <main class="app gothic-app">
+
+      <!-- ==================== HERO PANEL ==================== -->
+      <section class="hero-panel gothic-hero" id="heroPanel">
+        <div class="hero-content gothic-hero-content">
+          <div class="hero-rune" aria-hidden="true">&#10070;</div>
+          <h1 data-text="Arcane Clash" class="gothic-title">Arcane Clash</h1>
+          <p class="hero-tagline gothic-hero-tagline">暗夜祭坛 · 秘术对决</p>
+          <p class="hero-text gothic-hero-text">
+            毒蚀、反刺、充能、狂热——在深渊边缘构筑你的致命连招。
+          </p>
+          <div class="hero-features">
+            <span class="feature-tag">&#9876; 回合制对战</span>
+            <span class="feature-tag">&#9764; 状态博弈</span>
+            <span class="feature-tag">&#9830; 38 张秘术卡</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== LOBBY PANEL ==================== -->
+      <section class="lobby-panel gothic-lobby" id="lobbyPanel">
+        <h2 class="gothic-heading">开始对战</h2>
+        <p class="lobby-desc">创建房间或输入房间码，与另一位玩家展开秘术对决。</p>
+
+        <!-- LOBBY: Room List -->
+        <div class="lobby-rooms" id="lobbyRooms">
+          <div class="lobby-rooms-header">
+            <h3 class="lobby-rooms-title">等待中的房间</h3>
+            <button type="button" class="lobby-refresh-btn" id="lobbyRefreshBtn" title="刷新">&#8635;</button>
+          </div>
+          <div class="lobby-rooms-list" id="lobbyRoomsList">
+            <p class="lobby-rooms-empty">暂无等待中的房间，创建一个吧。</p>
+          </div>
+        </div>
+
+        <div class="forms-grid gothic-forms-grid">
+          <form class="form-card gothic-form-card" id="createForm">
+            <h3 class="gothic-form-heading">创建房间</h3>
+            <label>
+              <span>你的昵称</span>
+              <input type="text" name="name" maxlength="16" placeholder="例如：星尘术士" class="gothic-input" />
+            </label>
+            <button type="submit" class="gothic-submit-btn">创建对局</button>
+          </form>
+
+          <form class="form-card gothic-form-card" id="joinForm">
+            <h3 class="gothic-form-heading">加入房间</h3>
+            <label>
+              <span>你的昵称</span>
+              <input type="text" name="name" maxlength="16" placeholder="例如：灰烬猎手" class="gothic-input" />
+            </label>
+            <label>
+              <span>房间码</span>
+              <input type="text" name="roomCode" maxlength="5" placeholder="输入 5 位房间码" class="gothic-input" />
+            </label>
+            <button type="submit" class="gothic-submit-btn">加入战局</button>
+          </form>
+        </div>
+
+        <p class="status-line gothic-status-line" id="statusLine">等待你创建或加入房间。</p>
+      </section>
+
+      <!-- ==================== GAME PANEL ==================== -->
+      <section class="game-panel hidden gothic-game-panel" id="gamePanel">
+
+        <!-- HEADER BAR -->
+        <header class="game-header gothic-game-header">
+          <div class="header-left">
+            <span id="roomCodeBadge" class="room-badge gothic-room-badge">ROOM</span>
+            <span id="turnCounter" class="turn-chip gothic-turn-chip">TURN 0</span>
+            <h2 id="roomHeading" class="gothic-room-heading">房间</h2>
+            <p id="turnHint" class="gothic-turn-hint">等待对局开始</p>
+          </div>
+          <div class="header-right">
+            <button type="button" class="ghost-button gothic-ghost-btn" id="leaveButton">退出房间</button>
+          </div>
+        </header>
+
+        <!-- OPPONENT BOARD -->
+        <div class="player-board opponent gothic-player-board gothic-opponent-board" id="opponentBoard"></div>
+
+        <!-- BATTLE STAGE (largest area) -->
+        <section class="duel-stage gothic-duel-stage" id="duelStage">
+          <div class="stage-content gothic-stage-content">
+            <p class="stage-kicker gothic-stage-kicker" id="phasePill">WAITING</p>
+            <h3 id="actionBannerTitle" class="gothic-banner-title">等待战局同步</h3>
+            <p id="actionBannerMeta" class="gothic-banner-meta">房间状态会在这里实时播报。</p>
+          </div>
+          <div class="log-list gothic-log-list" id="logList"></div>
+        </section>
+
+        <!-- SELF BOARD -->
+        <div class="player-board self gothic-player-board gothic-self-board" id="selfBoard"></div>
+
+        <!-- HAND -->
+        <section class="hand-panel gothic-hand-panel">
+          <div class="hand-grid gothic-hand-grid" id="handGrid"></div>
+        </section>
+
+        <!-- BATTLE DOCK (slim bottom bar) -->
+        <section class="battle-dock gothic-battle-dock" id="battleDock">
+          <div class="dock-stats gothic-dock-stats">
+            <div class="dock-chip gothic-dock-chip gothic-dock-health">
+              <span class="gothic-dock-icon" aria-hidden="true">&#9829;</span>
+              <span>生命</span>
+              <strong id="dockHealth">0</strong>
+            </div>
+            <div class="dock-chip gothic-dock-chip gothic-dock-armor">
+              <span class="gothic-dock-icon" aria-hidden="true">&#9632;</span>
+              <span>护甲</span>
+              <strong id="dockArmor">0</strong>
+            </div>
+            <div class="dock-chip gothic-dock-chip gothic-dock-mana">
+              <span class="gothic-dock-icon" aria-hidden="true">&#10022;</span>
+              <span>法力</span>
+              <strong id="dockMana">0/0</strong>
+            </div>
+            <div class="dock-chip gothic-dock-chip gothic-dock-hand">
+              <span class="gothic-dock-icon" aria-hidden="true">&#9827;</span>
+              <span>手牌</span>
+              <strong id="dockHand">0</strong>
+            </div>
+          </div>
+          <div class="dock-actions gothic-dock-actions">
+            <button type="button" class="ghost-button sound-toggle gothic-sound-btn" id="soundToggleButton">音效 开</button>
+            <div class="dock-turn gothic-dock-turn" id="dockTurnState">等待行动</div>
+            <button type="button" class="action-button gothic-action-btn" id="endTurnButton">结束回合</button>
+          </div>
+        </section>
+
+      </section>
+    </main>
+
+    <!-- ==================== PLAYER BOARD TEMPLATE ==================== -->
+    <template id="playerBoardTemplate">
+      <div class="board-aura gothic-board-aura" aria-hidden="true"></div>
+      <div class="impact-layer gothic-impact-layer" aria-hidden="true"></div>
+
+      <div class="board-portrait gothic-board-portrait" aria-hidden="true">
+        <div class="portrait-crest gothic-portrait-crest"></div>
+        <div class="gothic-portrait-frame">
+          <div class="portrait-frame-corner portrait-frame-tl"></div>
+          <div class="portrait-frame-corner portrait-frame-tr"></div>
+          <div class="portrait-frame-corner portrait-frame-bl"></div>
+          <div class="portrait-frame-corner portrait-frame-br"></div>
+          <div class="portrait-frame-inner"></div>
+        </div>
+        <div class="gothic-portrait-shadow"></div>
+      </div>
+
+      <div class="board-head gothic-board-head">
+        <div class="board-title gothic-board-title">
+          <p class="board-label gothic-board-label"></p>
+          <h3 class="board-name gothic-board-name"></h3>
+        </div>
+        <div class="board-sigil gothic-board-sigil">
+          <span class="connect-indicator gothic-connect-indicator"></span>
+        </div>
+      </div>
+
+      <div class="gothic-health-bar-container">
+        <div class="gothic-health-bar-label">
+          <span class="gothic-bar-icon gothic-bar-icon-health">&#9829;</span>
+          <span>生命值</span>
+        </div>
+        <div class="gothic-health-bar-track">
+          <div class="gothic-health-bar-fill"></div>
+          <div class="gothic-health-bar-glow"></div>
+        </div>
+        <div class="gothic-health-bar-text">
+          <strong class="health-value"></strong>
+        </div>
+      </div>
+
+      <div class="gothic-armor-bar-container">
+        <div class="gothic-armor-bar-label">
+          <span class="gothic-bar-icon gothic-bar-icon-armor">&#9632;</span>
+          <span>护甲</span>
+        </div>
+        <div class="gothic-armor-bar-track">
+          <div class="gothic-armor-bar-fill"></div>
+          <div class="gothic-armor-bar-glow"></div>
+        </div>
+        <div class="gothic-armor-bar-text">
+          <strong class="armor-value"></strong>
+        </div>
+      </div>
+
+      <div class="resource-strip gothic-resource-strip">
+        <div class="resource-chip gothic-resource-chip" data-resource="health">
+          <span>生命</span>
+          <strong class="health-value"></strong>
+        </div>
+        <div class="resource-chip gothic-resource-chip" data-resource="armor">
+          <span>护甲</span>
+          <strong class="armor-value"></strong>
+        </div>
+        <div class="resource-chip gothic-resource-chip" data-resource="mana">
+          <span>法力</span>
+          <strong class="mana-value"></strong>
+        </div>
+        <div class="resource-chip gothic-resource-chip" data-resource="deck">
+          <span>牌库 / 手牌</span>
+          <strong class="deck-value"></strong>
+        </div>
+      </div>
+      <div class="mana-track gothic-mana-track"></div>
+      <div class="status-list gothic-status-list"></div>
+      <div class="board-footer gothic-board-footer">
+        <span class="turn-indicator gothic-turn-indicator"></span>
+      </div>
+    </template>
+
+    <!-- ==================== CARD TEMPLATE ==================== -->
+    <template id="cardTemplate">
+      <button type="button" class="card gothic-card">
+        <div class="card-luster gothic-card-luster"></div>
+        <div class="card-frame gothic-card-frame" aria-hidden="true"></div>
+
+        <div class="gothic-card-rarity" aria-hidden="true">
+          <div class="rarity-gem"></div>
+          <div class="rarity-glow"></div>
+          <span class="rarity-label"></span>
+        </div>
+
+        <div class="card-art gothic-card-art" aria-hidden="true">
+          <div class="card-glyph gothic-card-glyph">
+            <span class="card-glyph-mark gothic-card-glyph-mark"></span>
+          </div>
+          <div class="gothic-card-type-icon" aria-hidden="true">
+            <div class="type-icon-frame"></div>
+            <span class="type-icon-symbol"></span>
+          </div>
+        </div>
+
+        <div class="card-topline gothic-card-topline">
+          <span class="card-cost gothic-card-cost"></span>
+          <span class="card-type gothic-card-type"></span>
+        </div>
+        <h4 class="card-name gothic-card-name"></h4>
+        <p class="card-description gothic-card-description"></p>
+        <div class="card-footer gothic-card-footer">
+          <span class="card-state gothic-card-state"></span>
+        </div>
+
+        <div class="gothic-card-corner gothic-card-corner-tl" aria-hidden="true"></div>
+        <div class="gothic-card-corner gothic-card-corner-tr" aria-hidden="true"></div>
+        <div class="gothic-card-corner gothic-card-corner-bl" aria-hidden="true"></div>
+        <div class="gothic-card-corner gothic-card-corner-br" aria-hidden="true"></div>
+      </button>
+    </template>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
